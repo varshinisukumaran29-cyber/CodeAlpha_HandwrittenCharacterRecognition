@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Handwritten Digit Recognizer - CodeAlpha</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #1e1e2f;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 40px;
+    }
+    h1 { margin-bottom: 5px; }
+    p { color: #aaa; margin-top: 0; }
+    #canvas {
+        background: black;
+        border: 3px solid #555;
+        border-radius: 10px;
+        cursor: crosshair;
+        touch-action: none;
+    }
+    .buttons { margin-top: 15px; }
+    button {
+        padding: 10px 25px;
+        margin: 0 10px;
+        font-size: 16px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    #predictBtn { background: #4CAF50; color: white; }
+    #clearBtn { background: #f44336; color: white; }
+    #result {
+        margin-top: 25px;
+        font-size: 28px;
+        font-weight: bold;
+        min-height: 40px;
+    }
+    #confidence { color: #aaa; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<h1>Handwritten Digit Recognizer</h1>
+<p>Draw a digit (0-9) below, then click Predict</p>
+
+<canvas id="canvas" width="280" height="280"></canvas>
+
+<div class="buttons">
+    <button id="predictBtn">Predict</button>
+    <button id="clearBtn">Clear</button>
+</div>
+
+<div id="result"></div>
+<div id="confidence"></div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "black";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.strokeStyle = "white";
+ctx.lineWidth = 15;
+ctx.lineCap = "round";
+
+let drawing = false;
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches) {
+        return {
+            x: e.touches[0].clientX - rect.left,
+            y: e.touches[0].clientY - rect.top
+        };
+    }
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+function startDraw(e) {
+    drawing = true;
+    const pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+}
+
+function draw(e) {
+    if (!drawing) return;
+    const pos = getPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    e.preventDefault();
+}
+
+function stopDraw() {
+    drawing = false;
+}
+
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", draw);
+canvas.addEventListener("mouseup", stopDraw);
+canvas.addEventListener("mouseleave", stopDraw);
+
+canvas.addEventListener("touchstart", startDraw);
+canvas.addEventListener("touchmove", draw);
+canvas.addEventListener("touchend", stopDraw);
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    document.getElementById("result").innerText = "";
+    document.getElementById("confidence").innerText = "";
+});
+
+document.getElementById("predictBtn").addEventListener("click", async () => {
+    const imageData = canvas.toDataURL("image/png");
+    const response = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: imageData })
+    });
+    const data = await response.json();
+    document.getElementById("result").innerText = "Predicted Digit: " + data.digit;
+    document.getElementById("confidence").innerText =
+        "Confidence: " + (data.confidence * 100).toFixed(1) + "%";
+});
+</script>
+
+</body>
+</html>
